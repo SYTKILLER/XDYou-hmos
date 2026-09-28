@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.xdyou.app",
+    "bundleName": "com.march.xdyou",
     "vendor": "example",
     "versionCode": 1000001,
     "versionName": "1.0.1",
