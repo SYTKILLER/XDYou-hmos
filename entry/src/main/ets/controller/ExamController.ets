@@ -4,7 +4,7 @@ import { PreferenceService } from '../service/preference/PreferenceService';
 import { FetchResult } from '../model/FetchResult';
 import { ExamData, Subject, ToBeArranged } from '../model/exam/ExamData';
 import { HomeArrangement } from '../model/HomeArrangement';
-import { DateUtil } from '../utils/date/DateUtil';
+import { examArrangements } from '../model/ArrangementCalc';
 import { Log } from '../utils/Log';
 
 /**
@@ -113,25 +113,9 @@ export class ExamController {
 
   /**
    * 某天的考试 → 首页日程条目（对应 Dart todayExams/tomorrowExams，M4 首页聚合用）。
-   * name 为 "{课程名}考试"，colorIndex 取该科目在列表中的原始下标。
+   * name 为 "{课程名}考试"，colorIndex 取该科目在列表中的原始下标（实现见 ArrangementCalc 纯模块）。
    */
   static examsOfDay(day: Date): HomeArrangement[] {
-    const result: HomeArrangement[] = [];
-    const subjects: Subject[] = ExamController.subjects();
-    for (let i = 0; i < subjects.length; i++) {
-      const s: Subject = subjects[i];
-      const start: Date | null = s.startTime();
-      if (start === null || !DateUtil.isSameDay(start, day)) {
-        continue;
-      }
-      const stop: Date | null = s.stopTime();
-      result.push(new HomeArrangement(
-        `${s.subject}考试`,
-        start !== null ? DateUtil.formatFull(start) : s.startTimeStr,
-        stop !== null ? DateUtil.formatFull(stop) : s.endTimeStr,
-        '', s.place, s.seat, i, 'exam'
-      ));
-    }
-    return result;
+    return examArrangements(ExamController.subjects(), day);
   }
 }

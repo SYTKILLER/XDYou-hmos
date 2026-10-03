@@ -15,6 +15,9 @@
       },
       {
         "name": "ohos.permission.GET_NETWORK_INFO"
+      },
+      {
+        "name": "ohos.permission.KEEP_BACKGROUND_RUNNING"
       }
     ],
     "deliveryWithInstall": true,
@@ -54,6 +57,19 @@
             "resource": "$profile:backup_config"
           }
         ],
+      },
+      {
+        "name": "WidgetCardFormAbility",
+        "srcEntry": "./ets/form/WidgetCardFormAbility.ets",
+        "description": "$string:widget_form_ability_desc",
+        "type": "form",
+        "exported": true,
+        "metadata": [
+          {
+            "name": "ohos.extension.form",
+            "resource": "$profile:form_config"
+          }
+        ]
       }
     ]
   }

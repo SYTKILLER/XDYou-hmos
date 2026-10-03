@@ -6,64 +6,30 @@ import { LibraryController } from './LibraryController';
 import { SchoolnetController } from './SchoolnetController';
 import { IdsSession } from '../service/ids/IdsSession';
 import { backgroundSliderHandler } from '../service/ids/BackgroundSlider';
-import { HomeArrangement, compareHomeArrangement } from '../model/HomeArrangement';
-import { DateUtil } from '../utils/date/DateUtil';
+import { PreferenceService } from '../service/preference/PreferenceService';
+import { HomepageSchedule, currentSchedule, isTomorrowSwitch } from '../model/ArrangementCalc';
+import { WidgetSync } from '../form/WidgetSync';
 import { Log } from '../utils/Log';
-
-/** 首页日程视图模型：targetDay 为日程所属日（21:25 后为明天），items 已过滤已结束。 */
-export interface HomepageSchedule {
-  isTomorrow: boolean;
-  targetDay: Date;
-  items: HomeArrangement[];
-}
 
 /**
  * 首页聚合控制器（对应 Dart controller/homepage_controller.dart 的 M4 范围）。
  * 日程聚合 = 课程表 + 考试（自定义事项/物理实验/其他实验随后续里程碑并入）；
  * 换天阈值与过滤语义照搬：21:25 后展示明天；今天列表过滤 endTime ≤ now（结束即切下一条）。
+ * 日程计算实现在 model/ArrangementCalc 纯模块（服务卡片进程复用同一份）。
  */
 export class HomepageController {
-  /** 21:25（分钟数），对应 Dart isTomorrowComputedSignal。 */
-  static readonly TOMORROW_SWITCH_MINUTES: number = 21 * 60 + 25;
-
   private static inflight: Promise<void> | null = null;
   /** 角色重判定每进程一次（冷启动自愈历史版本误存的 role 偏好）。 */
   private static roleRechecked: boolean = false;
 
   static isTomorrow(now: Date): boolean {
-    return now.getHours() * 60 + now.getMinutes() > HomepageController.TOMORROW_SWITCH_MINUTES;
-  }
-
-  /** 某天完整日程（课程+考试），按开始时间升序。 */
-  static arrangementOfDay(day: Date): HomeArrangement[] {
-    const list: HomeArrangement[] = [];
-    ClassTableController.getArrangementOfDay(day).forEach((a: HomeArrangement): void => {
-      list.push(a);
-    });
-    ExamController.examsOfDay(day).forEach((a: HomeArrangement): void => {
-      list.push(a);
-    });
-    list.sort(compareHomeArrangement);
-    return list;
+    return isTomorrowSwitch(now);
   }
 
   /** 当前应展示的日程：21:25 后为明天（不过滤），今天过滤已结束。 */
   static currentSchedule(now: Date): HomepageSchedule {
-    const isTomorrow: boolean = HomepageController.isTomorrow(now);
-    const targetDay: Date =
-      new Date(now.getTime() + (isTomorrow ? 1 : 0) * DateUtil.MS_PER_DAY);
-    const all: HomeArrangement[] = HomepageController.arrangementOfDay(targetDay);
-    const items: HomeArrangement[] = [];
-    if (isTomorrow) {
-      return { isTomorrow: isTomorrow, targetDay: targetDay, items: all };
-    }
-    for (let i = 0; i < all.length; i++) {
-      if (all[i].endTime().getTime() <= now.getTime()) {
-        continue;
-      }
-      items.push(all[i]);
-    }
-    return { isTomorrow: isTomorrow, targetDay: targetDay, items: items };
+    return currentSchedule(ClassTableController.data(), PreferenceService.getNumber('weekSwift', 0),
+      ExamController.subjects(), now);
   }
 
   /** 卡片头文案（对应 Dart "今天还有 N 件事/明天有 N 件事/今天已结束"）。 */
@@ -113,6 +79,8 @@ export class HomepageController {
             Log.warn(`homepage refresh source[${i}] failed: ${r.reason}`);
           }
         }
+        // 快照已由各 Session 落盘，推送全部服务卡片（FormExtensionAbility 读快照重算）。
+        WidgetSync.pushAll();
         AppStorage.setOrCreate('homepageVersion', (AppStorage.get<number>('homepageVersion') ?? 0) + 1);
       } finally {
         HomepageController.inflight = null;

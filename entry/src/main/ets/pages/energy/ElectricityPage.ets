@@ -37,8 +37,29 @@ export struct ElectricityPage {
     return this.themePrimary;
   }
 
+  /** 读取 energyVersion 建立刷新依赖：refreshData 成功 bump 后本页各取数表达式才会重算
+   * （此前经 @Builder 参数传入的是求值快照，页内刷新完成后大卡/表卡/缓存提示全部冻结）。 */
   private info(): EnergyInfo | null {
+    const version: number = this.version;
     return EnergyController.data();
+  }
+
+  private showCacheHint(): boolean {
+    const version: number = this.version;
+    return EnergyController.isFromCache() && EnergyController.fetchTime() > 0;
+  }
+
+  private meterList(kind: string): MeterInfo[] {
+    const info: EnergyInfo | null = this.info();
+    if (info === null) {
+      return [];
+    }
+    return kind === 'electricity' ? info.electricityMeterList : info.waterMeterList;
+  }
+
+  private historyEntries(): ElectricityHistoryInfo[] {
+    const version: number = this.version;
+    return EnergyController.historyList();
   }
 
   private isLow(info: EnergyInfo): boolean {
@@ -93,7 +114,7 @@ export struct ElectricityPage {
         } else {
           Scroll() {
             Column() {
-              if (EnergyController.isFromCache() && EnergyController.fetchTime() > 0) {
+              if (this.showCacheHint()) {
                 Text($r('app.string.electricity_cache_hint'))
                   .fontSize(12)
                   .fontColor($r('app.color.text_secondary'))
@@ -116,18 +137,16 @@ export struct ElectricityPage {
               }
 
               if (this.info() !== null) {
-                this.RemainCard(this.info() as EnergyInfo)
-                if ((this.info() as EnergyInfo).electricityMeterList.length > 0) {
-                  this.MeterCard($r('app.string.electricity_meter_section'), 16,
-                    (this.info() as EnergyInfo).electricityMeterList)
+                this.RemainCard()
+                if (this.meterList('electricity').length > 0) {
+                  this.MeterCard($r('app.string.electricity_meter_section'), 16, 'electricity')
                 }
-                if ((this.info() as EnergyInfo).waterMeterList.length > 0) {
-                  this.MeterCard($r('app.string.electricity_water_section'), 16,
-                    (this.info() as EnergyInfo).waterMeterList)
+                if (this.meterList('water').length > 0) {
+                  this.MeterCard($r('app.string.electricity_water_section'), 16, 'water')
                 }
               }
 
-              if (EnergyController.historyList().length > 0) {
+              if (this.historyEntries().length > 0) {
                 Column({ space: 8 }) {
                   Text($r('app.string.electricity_history_section'))
                     .fontSize(16)
@@ -138,7 +157,7 @@ export struct ElectricityPage {
                     .fontSize(11)
                     .fontColor($r('app.color.text_secondary'))
                     .width('100%')
-                  ForEach(EnergyController.historyList(), (h: ElectricityHistoryInfo) => {
+                  ForEach(this.historyEntries(), (h: ElectricityHistoryInfo) => {
                     Row() {
                       Text(this.historyDay(h))
                         .fontSize(13)
@@ -180,23 +199,23 @@ export struct ElectricityPage {
   }
 
   @Builder
-  RemainCard(info: EnergyInfo) {
+  RemainCard() {
     Column({ space: 8 }) {
       Text($r('app.string.electricity_remain_label'))
         .fontSize(14)
-        .fontColor(this.isLow(info) ? $r('app.color.error') : $r('app.color.text_secondary'))
+        .fontColor(this.isLow(this.info() as EnergyInfo) ? $r('app.color.error') : $r('app.color.text_secondary'))
       Row({ space: 6 }) {
-        Text(`${info.electricityRemain}`)
+        Text(`${(this.info() as EnergyInfo).electricityRemain}`)
           .fontSize(44)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.isLow(info) ? $r('app.color.error') : this.accentColor())
+          .fontColor(this.isLow(this.info() as EnergyInfo) ? $r('app.color.error') : this.accentColor())
         Text('度')
           .fontSize(16)
           .fontColor($r('app.color.text_secondary'))
       }
       .alignItems(VerticalAlign.Bottom)
 
-      if (this.isLow(info)) {
+      if (this.isLow(this.info() as EnergyInfo)) {
         Text($r('app.string.electricity_low_warning'))
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
@@ -205,7 +224,7 @@ export struct ElectricityPage {
 
       Text() {
         Span($r('app.string.electricity_last_read'))
-        Span(`: ${DateUtil.formatDash(info.lastReadDate)}`)
+        Span(`: ${DateUtil.formatDash((this.info() as EnergyInfo).lastReadDate)}`)
       }
         .fontSize(12)
         .fontColor($r('app.color.text_secondary'))
@@ -218,7 +237,7 @@ export struct ElectricityPage {
   }
 
   @Builder
-  MeterCard(title: Resource, marginTop: number, list: MeterInfo[]) {
+  MeterCard(title: Resource, marginTop: number, kind: string) {
     Column({ space: 8 }) {
       Text(title)
         .fontSize(16)
@@ -242,7 +261,7 @@ export struct ElectricityPage {
       }
       .width('100%')
 
-      ForEach(list, (m: MeterInfo) => {
+      ForEach(this.meterList(kind), (m: MeterInfo) => {
         Row() {
           Text(this.meterDay(m))
             .fontSize(13)

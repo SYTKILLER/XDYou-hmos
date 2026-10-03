@@ -411,6 +411,26 @@
     {
       "name": "common_confirm",
       "value": "确认"
+    },
+    {
+      "name": "widget_form_ability_desc",
+      "value": "XDYou 桌面卡片"
+    },
+    {
+      "name": "widget_current_item_name",
+      "value": "当前事项"
+    },
+    {
+      "name": "widget_current_item_desc",
+      "value": "正在上的课或下一节课/考试"
+    },
+    {
+      "name": "widget_overview_name",
+      "value": "信息概览"
+    },
+    {
+      "name": "widget_overview_desc",
+      "value": "当前事项、考试倒计时与宿舍电费"
     }
   ]
 }

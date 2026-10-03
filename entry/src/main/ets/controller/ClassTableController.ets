@@ -2,7 +2,8 @@ import { ClassTableSession } from '../service/ids/ClassTableSession';
 import { SemesterController } from './SemesterController';
 import { PreferenceService } from '../service/preference/PreferenceService';
 import { FetchResult } from '../model/FetchResult';
-import { HomeArrangement, compareHomeArrangement } from '../model/HomeArrangement';
+import { HomeArrangement } from '../model/HomeArrangement';
+import { courseArrangements, currentWeekOf, termStartDay } from '../model/ArrangementCalc';
 import { ClassTableData, TimeArrangement } from '../model/classtable/ClassTableData';
 import { TIME_LIST } from '../model/TimeList';
 import { DateUtil } from '../utils/date/DateUtil';
@@ -102,16 +103,7 @@ export class ClassTableController {
 
   /** 学期起点（含用户周次偏移 weekSwift，对应 Dart startDayComputedSignal）。 */
   static startDay(): Date | null {
-    const termStartDay: string = ClassTableController.data().termStartDay;
-    if (termStartDay.length === 0) {
-      return null;
-    }
-    const parsed: Date | null = DateUtil.parseDateTime(termStartDay);
-    if (parsed === null) {
-      return null;
-    }
-    const weekSwift: number = PreferenceService.getNumber('weekSwift', 0);
-    return new Date(parsed.getTime() + 7 * weekSwift * DateUtil.MS_PER_DAY);
+    return termStartDay(ClassTableController.data(), PreferenceService.getNumber('weekSwift', 0));
   }
 
   /**
@@ -119,15 +111,7 @@ export class ClassTableController {
    * 时长整除采用向零截断，与 Dart Duration.inDays / ~/ 语义一致。
    */
   static getCurrentWeek(time: Date): number {
-    const startDay: Date | null = ClassTableController.startDay();
-    if (startDay === null) {
-      return -1;
-    }
-    let delta: number = Math.trunc((time.getTime() - startDay.getTime()) / DateUtil.MS_PER_DAY);
-    if (delta < 0) {
-      delta = -7;
-    }
-    return Math.trunc(delta / 7);
+    return currentWeekOf(ClassTableController.data(), PreferenceService.getNumber('weekSwift', 0), time);
   }
 
   /** 某周首日（周一，startDay + weekIndex*7 天，对应 Dart dateList 推导）；无学期数据返回 null。 */
@@ -210,42 +194,9 @@ export class ClassTableController {
 
   /**
    * 某天的日程聚合（课程部分，对应 Dart getArrangementOfDay；M4 将并入考试/实验）。
-   * 返回按开始时间升序的 HomeArrangement 列表。
+   * 返回按开始时间升序的 HomeArrangement 列表（实现见 ArrangementCalc 纯模块）。
    */
   static getArrangementOfDay(updateTime: Date): HomeArrangement[] {
-    const currentWeek: number = ClassTableController.getCurrentWeek(updateTime);
-    const classTableData: ClassTableData = ClassTableController.data();
-    if (currentWeek < 0 || currentWeek >= classTableData.semesterLength) {
-      return [];
-    }
-    const weekday: number = DateUtil.weekday(updateTime);
-    const result: HomeArrangement[] = [];
-    const seen: Set<string> = new Set<string>();
-    for (let i = 0; i < classTableData.timeArrangement.length; i++) {
-      const arrangement: TimeArrangement = classTableData.timeArrangement[i];
-      if (arrangement.weekList.length <= currentWeek || !arrangement.weekList[currentWeek]
-        || arrangement.day !== weekday) {
-        continue;
-      }
-      const detail = classTableData.getClassDetail(arrangement);
-      const startIndex: number = (arrangement.start - 1) * 2;
-      const stopIndex: number = (arrangement.stop - 1) * 2 + 1;
-      if (startIndex < 0 || stopIndex >= TIME_LIST.length) {
-        continue;
-      }
-      const startTime: string = `${DateUtil.formatFull(updateTime).substring(0, 11)}${TIME_LIST[startIndex]}:00`;
-      const endTime: string = `${DateUtil.formatFull(updateTime).substring(0, 11)}${TIME_LIST[stopIndex]}:00`;
-      const item: HomeArrangement = new HomeArrangement(
-        detail.name, startTime, endTime, arrangement.teacher, arrangement.classroom, '',
-        classTableData.colorIndex(arrangement));
-      const key: string = `${item.name}|${item.startTimeStr}|${item.endTimeStr}|${item.place}`;
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      result.push(item);
-    }
-    result.sort(compareHomeArrangement);
-    return result;
+    return courseArrangements(ClassTableController.data(), PreferenceService.getNumber('weekSwift', 0), updateTime);
   }
 }

@@ -45,10 +45,11 @@ export struct HomeTab {
     EnergyController.loadCache();
     SchoolnetController.loadCache();
     // 静默全量刷新（与 HomePageView 的启动刷新共享 inflight，不会重复请求）：
-    // 完成后必须翻转 @State 强制重渲染，否则各卡要等下一个整分 nowTick 才更新。
+    // 成败都要翻转 @State 结束"正在同步数据…"指示，否则首次同步失败会常驻（2026-10-04 模拟器实证）。
     HomepageController.refreshAll().then((): void => {
       this.silentRefreshed = true;
     }).catch((e: Object): void => {
+      this.silentRefreshed = true;
       Log.warn(`homepage silent refresh failed: ${e}`);
     });
   }
@@ -569,13 +570,24 @@ export struct HomeTab {
     .onClick(() => this.openPage(this.heroIsExam() ? 'exam' : 'classTable'))
   }
 
+  /** 提醒条文案（kind 分发）：@Builder 按值传参不会随状态刷新，动态文案必须在 builder 体内计算。 */
+  private reminderMsg(kind: string): string {
+    if (kind === 'energy') {
+      return this.energyRemainText();
+    }
+    if (kind === 'library') {
+      return this.dueBookText();
+    }
+    return this.examReminderText();
+  }
+
   @Builder
-  ReminderRow(icon: Resource, msg: string, action: string, page: string) {
+  ReminderRow(icon: Resource, kind: string, action: string, page: string) {
     Row({ space: 10 }) {
       SymbolGlyph(icon)
         .fontSize(18)
         .fontColor([this.themePrimary])
-      Text(msg)
+      Text(this.reminderMsg(kind))
         .fontSize(13)
         .fontColor($r('app.color.text_primary'))
         .layoutWeight(1)
@@ -601,13 +613,13 @@ export struct HomeTab {
         .width('100%')
 
       if (this.energyLow()) {
-        this.ReminderRow($r('sys.symbol.bolt'), this.energyRemainText(), '去充值', 'electricity')
+        this.ReminderRow($r('sys.symbol.bolt'), 'energy', '去充值', 'electricity')
       }
       if (this.nearestDueBook() !== null) {
-        this.ReminderRow($r('sys.symbol.text_book_closed'), this.dueBookText(), '去续借', 'library')
+        this.ReminderRow($r('sys.symbol.text_book_closed'), 'library', '去续借', 'library')
       }
       if (this.hasExamReminder()) {
-        this.ReminderRow($r('sys.symbol.doc_text_badge_clock'), this.examReminderText(), '详情', 'exam')
+        this.ReminderRow($r('sys.symbol.doc_text_badge_clock'), 'exam', '详情', 'exam')
       }
     }
     .width('100%')
@@ -618,8 +630,36 @@ export struct HomeTab {
     .margin({ top: 24 })
   }
 
+  /** 瓦片主文案（kind 分发）：动态文字必须在 builder 体内经方法读取版本号，
+   * 经 @Builder 参数传入的是求值快照，版本 bump 不会重建（2026-10-04 真机实证）。 */
+  private tileMainText(kind: string): string {
+    if (kind === 'exam') {
+      return this.examTileMain();
+    }
+    if (kind === 'energy') {
+      return this.energyTileMain();
+    }
+    if (kind === 'library') {
+      return this.borrowTileMain();
+    }
+    return this.netTileMain();
+  }
+
+  private tileSubText(kind: string): string {
+    if (kind === 'exam') {
+      return this.examTileSub();
+    }
+    if (kind === 'energy') {
+      return this.energyTileSub();
+    }
+    if (kind === 'library') {
+      return this.borrowTileSub();
+    }
+    return this.netTileSub();
+  }
+
   @Builder
-  TileCard(icon: Resource, title: string, main: string, sub: string, page: string) {
+  TileCard(icon: Resource, title: string, kind: string, page: string) {
     Column({ space: 6 }) {
       Row({ space: 6 }) {
         SymbolGlyph(icon)
@@ -632,7 +672,7 @@ export struct HomeTab {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      Text(main)
+      Text(this.tileMainText(kind))
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
@@ -640,7 +680,7 @@ export struct HomeTab {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
 
-      Text(sub)
+      Text(this.tileSubText(kind))
         .fontSize(12)
         .fontColor($r('app.color.text_secondary'))
         .maxLines(1)
@@ -683,19 +723,15 @@ export struct HomeTab {
           }
 
           Row({ space: 12 }) {
-            this.TileCard($r('sys.symbol.doc_text_badge_clock'), '考试倒计时',
-              this.examTileMain(), this.examTileSub(), 'exam')
-            this.TileCard($r('sys.symbol.bolt'), '宿舍电费',
-              this.energyTileMain(), this.energyTileSub(), 'electricity')
+            this.TileCard($r('sys.symbol.doc_text_badge_clock'), '考试倒计时', 'exam', 'exam')
+            this.TileCard($r('sys.symbol.bolt'), '宿舍电费', 'energy', 'electricity')
           }
           .width('100%')
           .margin({ top: 24 })
 
           Row({ space: 12 }) {
-            this.TileCard($r('sys.symbol.text_book_closed'), '图书借阅',
-              this.borrowTileMain(), this.borrowTileSub(), 'library')
-            this.TileCard($r('sys.symbol.dot_radiowaves_left_and_right'), '校园网',
-              this.netTileMain(), this.netTileSub(), 'schoolnet')
+            this.TileCard($r('sys.symbol.text_book_closed'), '图书借阅', 'library', 'library')
+            this.TileCard($r('sys.symbol.dot_radiowaves_left_and_right'), '校园网', 'schoolnet', 'schoolnet')
           }
           .width('100%')
           .margin({ top: 12 })

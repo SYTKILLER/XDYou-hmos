@@ -3,18 +3,19 @@ import { fileIo as fs } from '@kit.CoreFileKit';
 import { Log } from '../utils/Log';
 
 /**
- * UIAbility 上下文持有者：服务层（非组件环境）取 cacheDir 等路径用。
- * EntryAbility.onCreate 注入，对应 Dart getApplicationSupportDirectory() 的落点。
+ * 上下文持有者：服务层（非组件环境）取 cacheDir 等路径用。
+ * EntryAbility.onCreate 注入 UIAbilityContext，服务卡片 FormExtensionAbility 注入自身
+ * FormExtensionContext——同模块两种上下文的 cacheDir 指向同一沙箱目录，读写同一份缓存文件。
  */
 export class AppContext {
-  private static context: common.UIAbilityContext | null = null;
+  private static context: common.Context | null = null;
 
-  static init(context: common.UIAbilityContext): void {
+  static init(context: common.Context): void {
     AppContext.context = context;
   }
 
-  private static get(): common.UIAbilityContext {
-    const ctx: common.UIAbilityContext | null = AppContext.context;
+  private static get(): common.Context {
+    const ctx: common.Context | null = AppContext.context;
     if (ctx === null) {
       throw new Error('AppContext not initialized');
     }
@@ -24,6 +25,11 @@ export class AppContext {
   /** ApplicationContext（应用级上下文，供深浅色切换等设置操作）。 */
   static applicationContext(): common.ApplicationContext {
     return AppContext.get().getApplicationContext();
+  }
+
+  /** UIAbility 上下文（仅主进程可用；FormExtensionAbility 进程注入的是 FormExtensionContext，勿调）。 */
+  static uiAbilityContext(): common.UIAbilityContext {
+    return AppContext.get() as common.UIAbilityContext;
   }
 
   private static cachePath(fileName: string): string {
