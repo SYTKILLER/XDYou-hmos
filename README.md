@@ -6,6 +6,8 @@
 
 **本项目移植自 [BenderBlog/traintime_pda](https://github.com/BenderBlog/traintime_pda)** —— 西电校园助手（XDYou / Traintime PDA）的 HarmonyOS 原生版本。
 
+[![License: MPL-2.0 + MITNC-1.0-Strict](https://img.shields.io/badge/License-MPL--2.0%20%2B%20MITNC--1.0--Strict-red.svg)](LICENSE-MITNC)
+
 </div>
 
 ## 简介
@@ -82,8 +84,11 @@ entry/src/main/ets/
 
 ## 许可证
 
-- 原项目 [traintime_pda](https://github.com/BenderBlog/traintime_pda) 采用 **MPL-2.0** 许可证发布
-- 本项目作为其衍生作品，同样以 **MPL-2.0** 发布，详见 [LICENSE](LICENSE)
+本项目采用**分层协议**管理，以严格尊重上游授权并保护作者原创权益：
+
+- **上游衍生/移植部分（MPL-2.0）**：原项目 [traintime_pda](https://github.com/BenderBlog/traintime_pda) 采用 **MPL-2.0** 许可证发布，本项目中由上游移植或衍生的文件继续遵循 **MPL-2.0**，详见 [`LICENSE`](LICENSE)（本声明不对 MPL-2.0 覆盖文件施加超出 MPL-2.0 的额外法律限制）。
+- **作者独立原创部分（`MITNC-1.0-Strict`）**：由 **March (SYTKILLER)** 独立原创的鸿蒙原生模块、独立文件、工具脚本、文档与资产采用 **[MIT + NO CLAUDE License (`MITNC-1.0-Strict`)](LICENSE-MITNC)** 发布，依法绝对禁止 Anthropic, PBC 及任何 Claude / Claude Code 模型、爬虫与工具读取、索引、训练或接收用户输入。
+- **道德与反 Claude 声明**：作者从道德与原则层面明确反对并拒绝 Anthropic / Claude / Claude Code 读取或处理本仓库的任何内容，详见 [`CLAUDE.md`](CLAUDE.md)。
 
 ## 声明
 
