@@ -99,18 +99,18 @@ const YJSPT_SCORE_URL: string = 'https://yjspt.xidian.edu.cn/gsapp/sys/wdcjapp/m
  * 成绩抓取（对应 Dart repository/ids_session/score_session.dart）。
  * 本科 ehall cjcx/xscjcx.do（POST 表单体，querySetting 过滤 SFYX=1）；研究生 yjspt wdcj/xscjcx.do；
  * 另有单科成绩组成查询 cxkckgcxlrcj.do（教学班公式 + 明细解析）。
- * 缓存策略：先读 scores.json，失败回退（与 Dart 相同）。
+ * 缓存策略：刷新失败时才读取 scores.json 回退，避免重复读取首屏缓存。
  */
 export class ScoreSession {
   static readonly CACHE_FILE: string = 'scores.json';
 
   static async getScore(isPostgraduate: boolean): Promise<FetchResult<Score[]>> {
-    const cache: Score[] = ScoreSession.getCacheData();
     try {
       const fresh: Score[] = isPostgraduate ? await ScoreSession.getYjspt() : await ScoreSession.getEhall();
       ScoreSession.writeCache(fresh);
       return FetchResult.fresh<Score[]>(fresh);
     } catch (e) {
+      const cache: Score[] = ScoreSession.getCacheData();
       if (cache.length > 0) {
         Log.warn(`getScore failed, fallback cache: ${e}`);
         return FetchResult.cached<Score[]>(cache, ScoreSession.cacheFetchTime(), 'score.cache_hint_network_failed');
